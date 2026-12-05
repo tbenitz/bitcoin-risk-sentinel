@@ -1,6 +1,6 @@
 {
   "format": "btc-public-forecast-v1",
-  "updatedAt": "2026-12-04T22:01:40.162Z",
+  "updatedAt": "2026-12-05T03:39:54.952Z",
   "source": "Coinbase completed BTC/USD candles",
   "frequency": "Best-effort GitHub Actions, twice hourly",
   "records": [
@@ -40293,7 +40293,8 @@
           "hi": 48298.24395528929,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 48329.99,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796422200000,
@@ -40302,7 +40303,8 @@
           "hi": 48489.45759896947,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 48343.81,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796422500000,
@@ -40311,7 +40313,8 @@
           "hi": 48381.723296603835,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 48262.93,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796422800000,
@@ -40320,7 +40323,8 @@
           "hi": 48350.0754797254,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 48101.78,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796423100000,
@@ -40329,7 +40333,8 @@
           "hi": 48769.62780545625,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 47964.64,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796423400000,
@@ -40338,7 +40343,8 @@
           "hi": 48792.09675360457,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 48026.37,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796423700000,
@@ -40347,7 +40353,8 @@
           "hi": 48679.81915381305,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 48108.64,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796424000000,
@@ -40356,7 +40363,8 @@
           "hi": 48547.58249196933,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 47649.41,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796424300000,
@@ -40365,7 +40373,8 @@
           "hi": 48588.86154063398,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 47304.31,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796424600000,
@@ -40374,7 +40383,8 @@
           "hi": 48832.88994138693,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 45894.33,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796424900000,
@@ -40383,7 +40393,8 @@
           "hi": 48657.01561818188,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 45673.17,
+          "verifiedAt": 1796441994952
         },
         {
           "time": 1796425200000,
@@ -40392,7 +40403,8 @@
           "hi": 48472.825027316954,
           "baseline": 47968.98,
           "user": null,
-          "actual": null
+          "actual": 45944.17,
+          "verifiedAt": 1796441994952
         }
       ],
       "mode": "Historical pattern + momentum (public)",
@@ -40595,6 +40607,417 @@
         {
           "time": 1796421600000,
           "price": 47968.98,
+          "source": "Coinbase"
+        }
+      ],
+      "public": true
+    },
+    {
+      "id": "public-1796441994952-1796441700000",
+      "horizon": "1h",
+      "asOf": 1796441700000,
+      "madeAt": 1796441994952,
+      "anchor": 44223.53,
+      "source": "Coinbase",
+      "usedCandles": 512,
+      "spot": null,
+      "sketchAt": null,
+      "sketch": null,
+      "methods": {
+        "analog": [
+          44123.43697082908,
+          44102.1292703689,
+          44010.35371751022,
+          43962.090574166905,
+          43936.23889129051,
+          43966.23477815492,
+          44026.11464295054,
+          44076.90083281407,
+          44011.63412544837,
+          43901.243248180865,
+          44030.53069944482,
+          44021.04416090794
+        ],
+        "momentum": [
+          44248.80964412687,
+          44270.25452207867,
+          44288.46506407377,
+          44303.943965058876,
+          44317.11279820577,
+          44328.32568037003,
+          44337.88053203652,
+          44346.02837207361,
+          44352.98100473047,
+          44358.917389193426,
+          44363.98892771336,
+          44368.32386439547
+        ],
+        "flat": [
+          44223.53,
+          44223.53,
+          44223.53,
+          44223.53,
+          44223.53,
+          44223.53,
+          44223.53,
+          44223.53,
+          44223.53,
+          44223.53,
+          44223.53,
+          44223.53
+        ]
+      },
+      "modelMadeAt": {
+        "analog": 1796441994952,
+        "momentum": 1796441994952,
+        "flat": 1796441994952
+      },
+      "weights": {
+        "analog": 0.5034273251812115,
+        "momentum": 0.4965726748187886
+      },
+      "calibration": {
+        "n": 96,
+        "trained": true,
+        "shrink": 1,
+        "stats": {
+          "timestral": {
+            "n": 0,
+            "mape": null,
+            "medianError": null
+          },
+          "analog": {
+            "n": 96,
+            "mape": 0.45712311158550584,
+            "medianError": 0.26575838671059726
+          },
+          "momentum": {
+            "n": 96,
+            "mape": 0.4634332032627108,
+            "medianError": 0.2743250663708631
+          },
+          "flat": {
+            "n": 96,
+            "mape": 0.4228876343603764,
+            "medianError": 0.22050470942253766
+          }
+        }
+      },
+      "stats": {
+        "volPct": 0.7505965537169091,
+        "driftPct": 0.058286587201106514,
+        "neighbors": 9
+      },
+      "points": [
+        {
+          "time": 1796442000000,
+          "forecast": 44185.69361455775,
+          "lo": 44007.4439924529,
+          "hi": 44232.619299831684,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796442300000,
+          "forecast": 44185.61567631501,
+          "lo": 43813.83087091633,
+          "hi": 44268.695986685365,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796442600000,
+          "forecast": 44148.45621277073,
+          "lo": 43649.133774063244,
+          "hi": 44254.2102312325,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796442900000,
+          "forecast": 44131.84562687801,
+          "lo": 43721.07176065517,
+          "hi": 44131.84562687801,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796443200000,
+          "forecast": 44125.3704660161,
+          "lo": 43399.94697790074,
+          "hi": 44317.99144656968,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796443500000,
+          "forecast": 44146.039225995424,
+          "lo": 43169.087768910096,
+          "hi": 44927.55858354412,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796443800000,
+          "forecast": 44180.92906441122,
+          "lo": 43022.93557144999,
+          "hi": 45307.80482724651,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796444100000,
+          "forecast": 44210.54221485158,
+          "lo": 42820.98674404229,
+          "hi": 45267.0689528489,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796444400000,
+          "forecast": 44181.13765833453,
+          "lo": 42965.835499302426,
+          "hi": 45119.78221605077,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796444700000,
+          "forecast": 44128.51172057887,
+          "lo": 42758.4717312253,
+          "hi": 45259.48800413059,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796445000000,
+          "forecast": 44196.11694379647,
+          "lo": 42559.53916680187,
+          "hi": 45190.44626254944,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        },
+        {
+          "time": 1796445300000,
+          "forecast": 44193.49377217902,
+          "lo": 42617.27940100483,
+          "hi": 44918.87069600119,
+          "baseline": 44223.53,
+          "user": null,
+          "actual": null
+        }
+      ],
+      "mode": "Historical pattern + momentum (public)",
+      "inputTail": [
+        {
+          "time": 1796430000000,
+          "price": 45312.58,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796430300000,
+          "price": 45134.76,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796430600000,
+          "price": 45154.73,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796430900000,
+          "price": 44795.38,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796431200000,
+          "price": 44786.77,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796431500000,
+          "price": 44500,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796431800000,
+          "price": 44762.66,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796432100000,
+          "price": 44331.27,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796432400000,
+          "price": 43927.23,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796432700000,
+          "price": 43865.76,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796433000000,
+          "price": 44483.71,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796433300000,
+          "price": 44454.46,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796433600000,
+          "price": 44561.39,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796433900000,
+          "price": 44256.7,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796434200000,
+          "price": 44056,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796434500000,
+          "price": 44055.26,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796434800000,
+          "price": 43900.92,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796435100000,
+          "price": 43673.08,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796435400000,
+          "price": 43811.92,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796435700000,
+          "price": 43220.19,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796436000000,
+          "price": 43294.61,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796436300000,
+          "price": 43434.44,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796436600000,
+          "price": 43841.12,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796436900000,
+          "price": 44727.1,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796437200000,
+          "price": 44522.3,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796437500000,
+          "price": 44127.25,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796437800000,
+          "price": 44087.86,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796438100000,
+          "price": 43860.92,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796438400000,
+          "price": 43620.5,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796438700000,
+          "price": 43393.56,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796439000000,
+          "price": 43805.19,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796439300000,
+          "price": 43684.55,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796439600000,
+          "price": 43931.35,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796439900000,
+          "price": 44045.98,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796440200000,
+          "price": 43810.71,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796440500000,
+          "price": 43997.28,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796440800000,
+          "price": 44090.03,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796441100000,
+          "price": 44262.64,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796441400000,
+          "price": 44346.53,
+          "source": "Coinbase"
+        },
+        {
+          "time": 1796441700000,
+          "price": 44223.53,
           "source": "Coinbase"
         }
       ],
