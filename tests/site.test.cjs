@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=path.join(__dirname,'..'),source=fs.readFileSync(path.join(root,'app.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const root=path.join(__dirname,'..'),source=fs.readFileSync(path.join(root,'app.js'),'utf8'),html=fs.readFileSync(path.join(root,'classic.html'),'utf8');
 test('one main chart, previous results in a separate dialog, not a second visible graph',()=>{
  assert.equal((html.match(/<canvas\b/g)||[]).length,1);
  assert.match(html,/<dialog class="history-modal"/);
