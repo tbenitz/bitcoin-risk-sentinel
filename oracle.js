@@ -415,7 +415,7 @@ function overview() {
       rows,
     ) +
       (flat
-        ? `<div class="pad sub">${flat === 6 ? 'All six horizons' : flat + ' horizons'} retained the unchanged-price baseline. No price challenger cleared the promotion rule. ${btn('Compare models', "go('Improve')", 'ghost')}</div>`
+        ? `<div class="pad sub">${flat === 6 ? 'All six horizons' : flat + ' horizons'} retained the unchanged-price baseline. A flat median is the reference price. Compare the risk estimates and intervals separately. ${btn('Compare models', "go('Improve')", 'ghost')}</div>`
         : ''),
     legend() + btn('', "exportRows('current')", 'icon', 'download', 'Export current estimates'),
   );
@@ -518,7 +518,7 @@ function summary(f) {
  <section class="panel pad"><h2 class="mb">Probability calibration</h2>${table(
    ['Outcome', 'Raw', 'Calibrated'],
    dirs.map((x, i) => [x, pct(f.raw.p[i]), pct(f.d.p[i])]),
- )}<p class="gap sub">${cal < 20 ? 'Insufficient completed forecasts for reliable calibration.' : cal + ' historical calibration cases · ' + f.scale.n + ' independent live outcomes. Scale ' + num(f.scale.scale, 3) + '×.'}</p>${item('Held-out calibration error', pct(r?.metrics.chosen.ece) + ' · n=' + r?.metrics.chosen.n)}</section></div>
+ )}<p class="gap sub">${cal < 20 ? 'Insufficient completed forecasts for reliable calibration.' : cal + ' historical calibration cases · ' + f.scale.n + ' independent live outcomes. Scale ' + num(f.scale.scale, 3) + '×.'}</p>${item('Held-out calibration error', pct(r?.metrics.chosen?.ece) + ' · n=' + r?.metrics.chosen?.n)}</section></div>
  <div class="panel pad gap"><div class="split mb"><h2>Evidence at issue time</h2>${tag(z.regime, 'accent')}</div><p>Over 20 bars, momentum was ${z.mom >= 0 ? 'positive' : 'negative'} (${num(z.mom)} volatility units). Recent volatility was ${num(z.ratio)}× the prior window. Volume was ${num(z.rv)}× its 20-bar average. The standard deviation of individual log-return estimates was ${pct(O.sd(Object.values(f.outs).map((a) => a[0])), 2)}.</p>
  ${item('Price model', weights(f.policy.price))}${item('Probability model', weights(f.policy.risk))}${item('Reference', usd(f.ref) + ' · ' + date(f.time, true))}${item('Issued', date(f.created / 1000, true))}${item('Target', date(f.target, true))}${item('Training cutoff', date(f.cutoff, true))}${out ? item('Actual close', usd(out.e.actual)) + item('Absolute error', usd(out.score.err) + ' · ' + pct(out.score.ape, 2)) + item('Direction', dirs[out.score.a] + ' · ' + (out.score.ok ? 'Correct' : 'Missed')) + item('Inside 50 / 80 / 95%', out.score.hit.map((x) => (x ? 'Yes' : 'No')).join(' / ')) : ''}
  <details class="gap"><summary>Inspect frozen inputs, model outputs and scoring</summary>${raw({ forecast: f, outcome: out || null })}</details></div>`
@@ -553,7 +553,7 @@ async function simulateScenario() {
   if (key === 3 || key === 4) m += d.s * (key === 3 ? 0.5 : -0.5);
   if (key >= 5) {
     let rows = candles[f.g].filter((x) => x[0] >= f.first && x[0] <= f.cutoff),
-      r = versions.find((x) => x.id === f.research);
+      r = await openStudy(f.research);
     if (rows.at(-1)?.[0] !== f.cutoff) return toast('Historical features unavailable.');
     let { outs } = await project(rows, r, { volume: key === 5 ? 0.5 : 2, momentum: 0 });
     m = outputFor(f.policy.risk, outs)[0];
@@ -820,6 +820,7 @@ function decisionText(r, task) {
 }
 function studySummary(r) {
   let phases = {
+      ...(r.events.training?.length ? { training: 'Training diagnostics' } : {}),
       tune: 'Parameter selection',
       blend: 'Ensemble fitting',
       cal: 'Calibration',
@@ -844,7 +845,7 @@ function studySummary(r) {
           date(s[k].at(-1).target, true),
         ]),
       ) +
-        `<div class="pad sub">${r.data.count.toLocaleString()} closed candles · ${r.plan.g / 60} min · ${date(r.data.from, true)} to ${date(r.data.to, true)} · Initial training precedes the first origin. Each fit uses only matured labels.</div>`,
+        `<div class="pad sub">${r.data.count.toLocaleString()} closed candles · ${r.plan.g / 60} min · ${date(r.data.from, true)} to ${date(r.data.to, true)} · Each fit uses only matured labels. Training diagnostics replay earlier origins and do not influence the ranking.</div>`,
     ) +
     box(
       'Forecast errors in time order',
@@ -906,24 +907,29 @@ function regimeTable(r) {
     '<p class="pad sub">Descriptive ranking only. Small groups and repeated comparisons can make the lowest score unstable.</p>'
   );
 }
-function inspectResearch(id) {
-  let r = versions.concat(archive).find((r) => r.id === id);
+async function openStudy(id) {
+  return await read(versions.some((x) => x.id === id) ? 'research' : 'backtests', id);
+}
+async function inspectResearch(id) {
+  let r = await openStudy(id);
   show(
     'Research record · ' + short(r.plan.h),
     `<div class="split"><p class="sub">${r.version} · ${date(r.finished / 1000, true)}</p>${btn('Export audit JSON', `exportStudy('${id}')`, '', 'download')}</div>` +
       studySummary(r),
   );
 }
-function exportStudy(id) {
-  let r = versions.concat(archive).find((x) => x.id === id);
+async function exportStudy(id) {
+  let r = await openStudy(id);
   download('ORACLE-' + short(r.plan.h) + '-' + id.slice(0, 8) + '.json', JSON.stringify(r));
 }
 function modelRows(r) {
-  let entries = Object.values(r.cache).filter((v) => v.phase === (basis === 'tune' ? 'tune' : 'test'));
+  let entries = Object.values(r.cache).filter(
+    (v) => v.phase === (['training', 'tune'].includes(basis) ? 'tune' : 'test'),
+  );
   return entries
     .map((v) => {
       let c = v.c,
-        m = v.metrics;
+        m = basis === 'training' ? v.training?.metrics || { n: 0 } : v.metrics;
       if (basis === 'live' || basis === 'recent') {
         let live = sample(horizon).filter((a) => a.f.outs[c.id]);
         if (basis === 'recent') live = live.slice(0, 30);
@@ -953,6 +959,7 @@ function modelsPage() {
       [
         ['test', 'Held-out history'],
         ['tune', 'Parameter validation'],
+        ...(r.events.training?.length ? [['training', 'Training diagnostics']] : []),
         ['live', 'All live'],
         ['recent', 'Recent 30 live'],
       ],
@@ -1022,7 +1029,7 @@ function modelDetail(id) {
 }
 async function rollback(id) {
   if (lock) return;
-  let r = versions.find((x) => x.id === id);
+  let r = await read('research', id);
   if (!r) return;
   await put('kv', 'active' + r.plan.h, id);
   reports[r.plan.h] = r;
@@ -1077,7 +1084,7 @@ function improvePage() {
     ) +
     box(
       'Current champion · ' + short(horizon),
-      `<div class="pad">${item('Price', weights(r.policy.price))}${item('Probabilities', weights(r.policy.risk))}${item('Calibration scale', num(scaleFor(r).scale, 3) + '×')}${item('New independent live observations', scaleFor(r).n)}${item('Next review', Math.max(0, 16 - Math.floor((candles[r.plan.g].at(-1)[0] - list[0].plan.last) / (horizon * 3600))) + ' more full periods minimum')}<p class="gap sub">A review needs fresh, non-overlapping targets. After three unsuccessful reviews, the wait doubles. Earlier test data can enter future development windows only.</p></div>`,
+      `<div class="pad">${item('Price', weights(r.policy.price))}${item('Probabilities', weights(r.policy.risk))}${item('Calibration scale', num(scaleFor(r).scale, 3) + '×')}${item('New independent live observations', scaleFor(r).n)}${item('Next review', Math.max(0, minNewPeriods(horizon) - Math.floor((candles[r.plan.g].at(-1)[0] - list[0].plan.last) / (horizon * 3600))) + ' more full periods minimum')}<p class="gap sub">A review needs fresh, non-overlapping targets. After three unsuccessful reviews, the wait doubles. Earlier test data can enter future development windows only.</p></div>`,
       horizons(),
     ) +
     box(
@@ -1090,7 +1097,7 @@ function improvePage() {
           a.policy.risk.name,
           a.metrics.baseline.n,
           btn('Audit', `inspectResearch('${a.id}')`, 'ghost'),
-          a === r ? tag('Active', 'positive') : btn('Roll back', `rollback('${a.id}')`),
+          a.id === r.id ? tag('Active', 'positive') : btn('Roll back', `rollback('${a.id}')`),
         ]),
       ),
     ) +
@@ -1127,7 +1134,7 @@ function labPage() {
    select(
      intervals.filter(([i]) => !((horizon * 3600) % i)),
      g,
-     `let a=series(+this.value);$('from').value=local(a[0][0]);$('end').value=local(a.at(-1)[0])`,
+     `let a=series(+this.value),end=a.at(-1)[0];$('from').value=local(Math.min(a[0][0],end-Math.max(+this.value*230,horizon*3600*95)));$('end').value=local(end)`,
      'interval',
    ),
  )}
@@ -1137,7 +1144,7 @@ function labPage() {
  ${label('Input set', select(['Search subsets', 'Returns & momentum', 'All technical', 'Trend & strength', 'Volume & trend'], 'Search subsets', '', 'feature'))}
  ${label('Configurations per family', numIn('trials', settings.trials, 1, 6))}
  </div><details class="gap"><summary>Choose competitors</summary><div class="fields gap">${O.names.map((name, k) => `<label class="row"><input type="checkbox" class="competitor" ${k < settings.models ? 'checked' : ''} ${k === 0 ? 'disabled' : ''} value="${k}">${name}</label>`).join('')}</div></details>
- <div class="split gap"><span class="sub">Exploratory results cannot promote a production model.</span><button class="primary" type="submit">${icon('play')} Run backtest</button></div></form>`,
+ <div class="split gap"><span class="sub">Missing history downloads on demand. Replays cannot promote production models.</span><button class="primary" type="submit">${icon('play')} Run backtest</button></div></form>`,
       tag('Historical only', 'accent'),
       '',
     ) +
@@ -1175,11 +1182,11 @@ function runLab(e) {
       window: +$('window').value,
       feature: $('feature').selectedIndex - 1,
     };
-  if (
-    !ids.length ||
-    series(g).filter((x) => x[0] >= start && x[0] <= end).length <
-      Math.max(210, Math.ceil(((horizon * 3600) / g) * 85))
-  )
+  const span = Math.min(end, now()) - start,
+    src = { 1800: 900, 14400: 3600, 604800: 86400 }[g] || g;
+  if (span / src > Math.min(50000, Math.floor((opt.memory * 1048576) / 2600)))
+    return toast('Use a coarser candle interval or a shorter period to fit the local research budget.');
+  if (!ids.length || span / g < Math.max(210, Math.ceil(((horizon * 3600) / g) * 85)))
     return toast('Insufficient independent targets. Choose a longer date range or another interval.');
   cycle('lab', { h: horizon, g, start, end, ids, opt });
 }
@@ -1398,7 +1405,7 @@ function settingsPage() {
      'metric',
    ),
  )}${label('Required improvement %', numIn('margin', s.margin, 0, 30, 0.1))}
- </div><div class="actions gap">${check('auto', 'Automatic review', s.auto)}${check('background', 'Idle research', s.background)}${check('gpu', 'Use WebGPU when available', s.gpu)}</div><p class="sub gap">One model runs at a time. A time limit pauses the research queue. The memory check estimates input and result sizes. Presets change the next eligible review. Use Backtesting to experiment now. Idle mode checks for a new trial grid when additional evidence is available.</p></div>`,
+ </div><div class="actions gap">${check('auto', 'Automatic review', s.auto)}${check('background', 'Idle research', s.background)}${check('gpu', 'Use WebGPU when available', s.gpu)}</div><p class="sub gap">One model runs at a time. A time limit pauses the research queue. The memory check estimates input and result sizes. Presets change the next eligible review. Use Backtesting to experiment now. Idle mode rotates parameter combinations when fresh outcomes permit a review.</p></div>`,
     ) +
     box(
       '<span id="alerts">Local notifications</span>',

@@ -106,21 +106,46 @@ function complete() {
       reports[h].metrics.chosen.n,
   );
 }
-async function hydrate() {
+// Keep only active audit ledgers in memory. Other studies open on demand.
+function studyIndex(r) {
+  return {
+    id: r.id,
+    version: r.version,
+    finished: r.finished,
+    plan: { h: r.plan.h, g: r.plan.g, last: r.plan.last },
+    decision: r.decision,
+    policy: { price: { name: r.policy.price.name }, risk: { name: r.policy.risk.name } },
+    metrics: { candidate: r.metrics.candidate, baseline: r.metrics.baseline, chosen: r.metrics.chosen },
+  };
+}
+async function readIndex(table) {
+  const keys = await read(table, null, 'getAllKeys'),
+    items = [];
+  for (const k of keys) {
+    let item = await read('kv', 'index:' + k);
+    if (!item) {
+      item = studyIndex(await read(table, k));
+      await put('kv', 'index:' + k, item);
+    }
+    items.push(item);
+  }
+  return items.sort((a, b) => b.finished - a.finished);
+}
+async function hydrate(keepFeed = false) {
   settings = { ...settings, ...(await read('kv', 'settings')) };
   forecasts = (await read('forecasts')).sort((a, b) => b.created - a.created);
   outcomes = Object.fromEntries((await read('outcomes')).map((x) => [x.id, x]));
-  versions = (await read('research')).sort((a, b) => b.finished - a.finished);
-  archive = (await read('backtests')).sort((a, b) => b.finished - a.finished);
+  versions = await readIndex('research');
+  archive = await readIndex('backtests');
   actions = (await read('actions')).sort((a, b) => b.t - a.t);
   feeds = (await read('kv', 'feeds')) || {};
   for (let h of H) {
     let id = await read('kv', 'active' + h);
-    reports[h] = versions.find((x) => x.id === id);
+    reports[h] = id ? (reports[h]?.id === id ? reports[h] : await read('research', id)) : undefined;
   }
   for (let g of [60, 300, 900, 3600, 86400]) candles[g] = (await read('series', g)) || [];
   paused = !!(await read('kv', 'paused'));
-  lastSync = 0;
+  if (!keepFeed) lastSync = 0;
 }
 async function seed() {
   if (candles[86400].length && candles[900].length && candles[3600].length) return;
@@ -167,10 +192,14 @@ async function page(g, first, last) {
     .map(([t, l, h, o, c, v]) => [t + g, o, h, l, c, v])
     .filter((x) => O.valid(x, g) && x[0] >= first && x[0] <= last && x[0] <= now());
 }
-async function updateSeries(g, full) {
+async function updateSeries(g, full, range = null) {
   let end = Math.floor((now() - 4) / g) * g,
     keep = { 60: 1440, 300: 864, 900: 5376, 3600: 8760, 86400: settings.years * 365 }[g],
     start = end - (keep - 1) * g;
+  if (range) {
+    start = Math.max(g, Math.ceil((range.start - range.g + g) / g) * g);
+    end = Math.min(end, Math.floor(range.end / g) * g);
+  }
   let map = new Map(candles[g].map((a) => [a[0], a])),
     jobs = [],
     last = map.size ? candles[g].at(-1)[0] : 0;
@@ -186,7 +215,13 @@ async function updateSeries(g, full) {
   }
   let gained = 0;
   try {
+    let done = 0;
     for (let [a, b] of jobs.reverse()) {
+      if (range) {
+        progress.detail = 'Coinbase · ' + ++done + ' / ' + jobs.length + ' missing ranges';
+        paintProgress();
+        while (paused) await wait(250);
+      }
       let rows = await page(g, a, b);
       for (let row of rows) {
         map.set(row[0], row);
@@ -200,7 +235,7 @@ async function updateSeries(g, full) {
       feeds['s' + g] = { label: g + ' s candles', time: now(), value: gained + ' added' };
     }
   }
-  if (!gained && end > last) throw Error('Latest closed candle unavailable');
+  if (!range && !gained && end > last) throw Error('Latest closed candle unavailable');
 }
 async function extras() {
   const calls = [
@@ -391,6 +426,10 @@ async function runStudy(h, custom = null) {
     g = saved.plan.g;
   }
   if (rows.length < 120) throw Error('Not enough observations at this interval.');
+  if (!custom && !saved && after && opt.background) {
+    // Rotate an extra grid coordinate only between fresh evaluations.
+    opt.exploration = versions.filter((x) => x.plan.h === h).length % 5;
+  }
   let plan =
     saved && !custom
       ? saved.plan
@@ -471,15 +510,16 @@ async function runStudy(h, custom = null) {
   };
   let ops = [
     [custom ? 'backtests' : 'research', r.id, r, 'add'],
+    ['kv', 'index:' + r.id, studyIndex(r)],
     ['checks', key, null, 'delete'],
   ];
   if (!custom) ops.push(['kv', 'active' + h, r.id]);
   await write(ops);
   if (custom) {
-    archive.unshift(r);
+    archive.unshift(studyIndex(r));
     return r;
   }
-  versions.unshift(r);
+  versions.unshift(studyIndex(r));
   reports[h] = r;
   await log(
     'Evaluation complete',
@@ -488,6 +528,13 @@ async function runStudy(h, custom = null) {
   );
   if (r.decision.price.selected === 'candidate' || r.decision.risk.selected === 'candidate')
     await notify('Promotion', h + 'h · New model selected');
+}
+function minNewPeriods(h) {
+  const recent = versions.filter((x) => x.plan.h === h).slice(0, 3);
+  return recent.length === 3 &&
+    recent.every((x) => x.decision.price.selected !== 'candidate' && x.decision.risk.selected !== 'candidate')
+    ? 32
+    : 16;
 }
 async function improve(force = false) {
   for (let i = 0; i < 6; i++) {
@@ -502,11 +549,7 @@ async function improve(force = false) {
     if (!force && !settings.auto && !settings.background) continue;
     let gap = (end - newest.plan.last) / (3600 * h),
       elapsed = (Date.now() - newest.finished) / 3600000;
-    let streak = versions
-      .filter((x) => x.plan.h === h)
-      .slice(0, 3)
-      .filter((x) => x.decision.price.selected !== 'candidate' && x.decision.risk.selected !== 'candidate').length;
-    if (gap >= 16 * (streak === 3 ? 2 : 1) && (force || elapsed >= settings.refresh[i])) {
+    if (gap >= minNewPeriods(h) && (force || elapsed >= settings.refresh[i])) {
       try {
         await runStudy(h);
       } catch (e) {
@@ -620,7 +663,7 @@ async function cycle(reason = 'manual', custom = null) {
   let t0 = now();
   let task = async () => {
     try {
-      await hydrate();
+      await hydrate(!!custom);
       ready = true;
       await seed();
       if (!complete()) paintProgress();
@@ -637,7 +680,7 @@ async function cycle(reason = 'manual', custom = null) {
         if (!complete()) throw Error('Evaluation gate closed. Six complete research records are required.');
         if (reason === 'review' && prev === versions.length)
           toast('No eligible new test period. Current champions retained.');
-        if (now() - t0 > 60 || (now() - candles[60].at(-1)[0] > 90 && fresh())) await sync();
+        if (now() - t0 > 60 || (now() - candles[60].at(-1)[0] >= 65 && fresh())) await sync();
         let n =
           reason === 'idle'
             ? 0
@@ -651,13 +694,32 @@ async function cycle(reason = 'manual', custom = null) {
                 : 'Waiting for a fresh Coinbase minute close.',
           );
       } else {
+        const src = { 1800: 900, 14400: 3600, 604800: 86400 }[custom.g] || custom.g;
+        const needed = Math.max(210, Math.ceil(((custom.h * 3600) / custom.g) * 85));
+        const rangeBars = () => series(custom.g).filter((x) => x[0] >= custom.start && x[0] <= custom.end);
+        const available = rangeBars();
+        if (
+          available.length < needed ||
+          custom.start + 2 * custom.g < available[0]?.[0] ||
+          Math.min(custom.end, now()) > available.at(-1)?.[0] + 2 * custom.g
+        ) {
+          try {
+            await updateSeries(src, true, custom);
+            await put('kv', 'feeds', feeds);
+          } catch (e) {
+            if (available.length < needed)
+              throw Error('Coinbase history unavailable for this interval. Try a cached range.');
+          }
+        }
+        if (rangeBars().length < needed)
+          throw Error('Not enough observed candles. Choose a longer period or a different interval.');
         let r = await runStudy(custom.h, custom);
         chosenTest = r.id;
         toast('Walk-forward study saved');
       }
     } catch (e) {
       console.error(e);
-      marketError = e.message;
+      if (!custom) marketError = e.message;
       toast(e.message);
       if (db) await log('Run interrupted', e.message).catch(() => {});
     }
@@ -673,6 +735,7 @@ async function cycle(reason = 'manual', custom = null) {
   }
 }
 async function backup() {
+  if (lock) return toast('Wait for the study to finish before exporting a backup.');
   let data = { product: 'ORACLE', version: 1, created: now(), tables: {} };
   for (let n of stores) {
     let keys = await read(n, null, 'getAllKeys'),
@@ -687,6 +750,10 @@ async function restore(file) {
     let data = JSON.parse(await file.text());
     if (data.product !== 'ORACLE' || data.version !== 1 || !stores.every((k) => Array.isArray(data.tables[k])))
       throw Error('Unrecognized backup');
+    if (JSON.stringify(data).match(/[<>]|(?:javascript:|__proto__)/i)) throw Error('Unsafe backup data');
+    const uuid = /^[a-f0-9-]{36}$/i;
+    for (const [id, r] of [...data.tables.research, ...data.tables.backtests])
+      if (!uuid.test(id) || r.id !== id || !H.includes(r.plan.h)) throw Error('Invalid study identifier');
     for (let [id, r] of data.tables.research)
       if (r.id !== id || r.version !== O.VERSION || !r.events.test.length || r.source !== source)
         throw Error('Invalid research record');
@@ -697,6 +764,7 @@ async function restore(file) {
     for (let n of stores) {
       let keys = new Set(await read(n, null, 'getAllKeys'));
       for (let [k, v] of data.tables[n]) {
+        if (n === 'kv' && String(k).startsWith('index:')) continue;
         if (n === 'series') {
           let m = new Map((candles[k] || []).map((a) => [a[0], a]));
           for (let a of v) if (O.valid(a, k) && a[0] <= now() && !m.has(a[0])) m.set(a[0], a);

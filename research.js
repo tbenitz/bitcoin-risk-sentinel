@@ -16,6 +16,13 @@ function researchWorker() {
       } else if (q.type === 'candidate') {
         let a = await O.evaluate(rows, g, F, L, stages[q.phase], q.c, opt, q.scenario);
         out = { ...a, metrics: q.phase === 'live' ? null : O.metrics(O.makeRows(a.predictions, stages[q.phase])) };
+        if (q.phase === 'tune' && stages.training?.length) {
+          const diag = await O.evaluate(rows, g, F, L, stages.training, q.c, opt);
+          out.training = {
+            predictions: diag.predictions,
+            metrics: O.metrics(O.makeRows(diag.predictions, stages.training)),
+          };
+        }
       } else if (q.type === 'mix') {
         out = O.combine(q.blend, stages.blend, q.cal, stages.cal, opt);
       } else if (q.type === 'simulate') out = O.simulate(...q.args);

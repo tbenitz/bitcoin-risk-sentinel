@@ -93,8 +93,12 @@ test('full monthly tournament locks inputs, resumes from checkpoints and traces 
   let r = await ctx.tournament(a, plan, cache, hook);
   assert.ok(log.indexOf('locked') < log.findIndex((x) => x.startsWith('test:')));
   assert.equal(calls, r.plan.total);
+  assert.ok(r.events.training.at(-1).target <= r.events.tune[0].t);
+  assert.equal(r.cache['tune:0-0'].training.metrics.n, r.events.training.length);
   let replay = await ctx.tournament(a, plan, cache, hook);
   assert.equal(calls, r.plan.total);
+  assert.ok(r.events.training.at(-1).target <= r.events.tune[0].t);
+  assert.equal(r.cache['tune:0-0'].training.metrics.n, r.events.training.length);
   assert.deepEqual(r.decision, replay.decision);
   for (let p of [r.policy.price, r.policy.risk, r.candidate.price, r.candidate.risk]) {
     assert.ok(p.w.every((x) => x >= 0));
@@ -151,4 +155,43 @@ test('all application scripts parse and legacy shared links stay accessible', ()
     assert.doesNotThrow(() => new vm.Script(read(s)));
   assert.match(read('index.html'), /classic.html/);
   assert.match(read('classic.html'), /forecast-core.js/);
+});
+
+test('historical research preserves the last market check but cannot renew an expired quote', async () => {
+  let ctx = harness();
+  ctx.snapshot = data[60];
+  vm.runInContext(
+    `lastSync=now(); read=async (table,key)=>table==='series'&&key===60?snapshot:table==='kv'?undefined:[];`,
+    ctx,
+  );
+  const stamp = vm.runInContext('lastSync', ctx);
+  await ctx.hydrate(true);
+  assert.equal(vm.runInContext('lastSync', ctx), stamp);
+  assert.equal(vm.runInContext('fresh()', ctx), false);
+  await ctx.hydrate(false);
+  assert.equal(vm.runInContext('lastSync', ctx), 0);
+});
+test('idle exploration rotates bounded variants while retaining a stable benchmark', () => {
+  let a = O.configs(opt),
+    b = O.configs({ ...opt, exploration: 2 });
+  assert.equal(a.length, b.length);
+  assert.deepEqual(a[0], b[0]);
+  assert.notEqual(a[2].id, b[2].id);
+  assert.equal(new Set(b.map((c) => c.id)).size, b.length);
+});
+test('research history loads only the selected audit and keeps older records accessible', async () => {
+  let ctx = harness();
+  vm.runInContext(
+    `let dbMap={
+   research:{old:{id:'old',plan:{h:1},policy:{price:{},risk:{}},metrics:{},cache:{}},recent:{id:'recent',plan:{h:1},policy:{price:{},risk:{}},metrics:{},cache:{}}},
+   kv:{active1:'recent'}};
+ read=async(n,k,cmd)=>cmd==='getAllKeys'?Object.keys(dbMap[n]||{}):k!=null?dbMap[n]?.[k]:[];
+ write=async ops=>{for(let [n,k,v] of ops)dbMap[n][k]=v};`,
+    ctx,
+  );
+  await ctx.hydrate();
+  assert.equal(vm.runInContext('versions.length', ctx), 2);
+  assert.equal(vm.runInContext('reports[1].id', ctx), 'recent');
+  assert.equal(vm.runInContext('versions.some(v=>v.cache)', ctx), false);
+  assert.equal(vm.runInContext('dbMap.research.old.id', ctx), 'old');
 });

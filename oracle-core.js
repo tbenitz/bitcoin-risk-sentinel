@@ -340,7 +340,8 @@ function Oracle() {
       limit = Math.min(names.length, opt.models),
       trials = opt.trials;
     for (let k = 0; k < limit; k++)
-      for (let j = 0; j < (k === 0 ? 1 : trials); j++) {
+      for (let trial = 0; trial < (k === 0 ? 1 : trials); trial++) {
+        const j = trial === 0 ? 0 : 1 + ((trial - 1 + (opt.exploration || 0)) % 5);
         let group = k < 4 ? 'Baselines' : k < 11 ? 'Statistical' : 'Machine learning';
         let window = opt.window || [180, 540, 320, 900, 1200, 420][j % 6],
           look = [12, 36, 24, 60, 18, 40][j % 6],
@@ -585,7 +586,28 @@ function Oracle() {
       };
     if (Math.min(...Object.values(out).map((x) => x.length)) < 12)
       throw Error('Insufficient non-overlapping history. Expand the date range or wait for 12 fresh targets.');
-    return out;
+    // Diagnostic origins inside the training prefix never enter model selection.
+    const training = [];
+    for (let i = out.tune[0].i - L; i >= Math.max(170, L + 100) && training.length < 12; ) {
+      if (F.X[i] && rows[i + L][0] - rows[i][0] === L * g) {
+        const price = rows[i][4],
+          actual = rows[i + L][4],
+          y = actual / price - 1;
+        training.unshift({
+          i,
+          t: rows[i][0],
+          target: rows[i + L][0],
+          price,
+          actual,
+          y,
+          log: Math.log1p(y),
+          b,
+          regime: F.signals[i].regime,
+        });
+        i -= L;
+      } else i--;
+    }
+    return training.length ? { training, ...out } : out;
   }
   async function evaluate(rows, g, F, L, events, c, opt, scenario) {
     let { k, look, window, features } = c,
